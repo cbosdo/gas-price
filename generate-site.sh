@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+COUNTRIES=("fr" "es")
+ERROR_LOG="$(mktemp)"
+HAS_ERROR=0
+
+cleanup() {
+  rm -f "$ERROR_LOG"
+}
+trap cleanup EXIT
+
+for code in "${COUNTRIES[@]}"; do
+  mkdir -p "out/$code"
+done
+
+cp -r docs/* out/
+
+for code in "${COUNTRIES[@]}"; do
+  script="$code.py"
+  out_dir="out/$code"
+  tmp_out="$(mktemp)"
+
+  if ! python3 "$script" -o "$out_dir" >"$tmp_out" 2>&1; then
+    HAS_ERROR=1
+    {
+      echo "=== $script failed ==="
+      cat "$tmp_out"
+      echo ""
+    } >> "$ERROR_LOG"
+  fi
+  cat "$tmp_out"
+  rm -f "$tmp_out"
+
+  {
+    echo "## $code"
+    echo ""
+    for path in "$out_dir"/*; do
+      [ -e "$path" ] || continue
+      file="$(basename "$path")"
+      echo "* [$file]($code/$file)"
+    done
+    echo ""
+  } >> out/README.md
+done
+
+cat out/README.md
+
+if [ "$HAS_ERROR" -ne 0 ]; then
+  echo "has_errors=true" >> "$GITHUB_OUTPUT"
+  {
+    echo "error_body<<EOF"
+    cat "$ERROR_LOG"
+    echo "EOF"
+  } >> "$GITHUB_OUTPUT"
+else
+  echo "has_errors=false" >> "$GITHUB_OUTPUT"
+fi

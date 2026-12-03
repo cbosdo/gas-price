@@ -18,39 +18,33 @@ jobs:
   run:
     runs-on: ubuntu-latest
     steps:
-    - name: Checkout
-      uses: actions/checkout@v4 
+      - name: Checkout
+        uses: actions/checkout@v4
 
-    - name: Generate the files
-      run: |
-        python3 fr.py -o out/fr
-        python3 es.py -o out/es
-        cp -r docs/* out/
-        echo "## fr" >> out/README.md
-        echo "" >> out/README.md
-        for f in `ls -1 out/fr`; do
-          echo "* [$f](fr/$f)" >> out/README.md
-        done
-        echo "## es" >> out/README.md
-        echo "" >> out/README.md
-        for f in `ls -1 out/es`; do
-          echo "* [$f](es/$f)" >> out/README.md
-        done
-        echo out/README.md
+      - name: Generate the files
+        id: generate
+        run: ./generate-site.sh
 
-    - name: Build site with Jekyll
-      uses: actions/jekyll-build-pages@v1
-      with:
-        source: out
+      - name: Build site with Jekyll
+        if: ${{ !cancelled() }}
+        uses: actions/jekyll-build-pages@v1
+        with:
+          source: out
 
-    - name: Upload files as artifact
-      id: deployment
-      uses: actions/upload-pages-artifact@v3
-      with:
-        path: ./_site
+      - name: Upload files as artifact
+        id: upload
+        if: ${{ !cancelled() }}
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./_site
+
+      - name: Fail job if generation had errors
+        if: ${{ !cancelled() && steps.generate.outputs.has_errors == 'true' }}
+        run: exit 1
 
   deploy:
     needs: run
+    if: ${{ !cancelled() && (needs.run.result == 'success' || needs.run.result == 'failure') }}
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -58,10 +52,9 @@ jobs:
 
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }} 
-    
-    steps:
-    - name: Deploy to github pages
-      id: deployment
-      uses: actions/deploy-pages@v4
+      url: ${{ steps.deployment.outputs.page_url }}
 
+    steps:
+      - name: Deploy to github pages
+        id: deployment
+        uses: actions/deploy-pages@v4
