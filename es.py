@@ -7,102 +7,43 @@
 import os.path
 import sys
 import tempfile
-import time
 import xml.etree.ElementTree as ET
 from datetime import datetime
 
 import click
-import requests
 
 import writer
+from fetch import download
 
 
 BASE_URL = "https://energia.serviciosmin.gob.es/ServiciosRESTCarburantes/PreciosCarburantes"
+XML_HEADERS = {"Accept": "text/xml"}
 NS = "{http://schemas.datacontract.org/2004/07/ServiciosCarburantes}"
-MAX_ATTEMPTS = 6
+SOURCE = "https://sedeaplicaciones.minetur.gob.es"
+
+# XML tag -> (file name, KML title, color)
+GAS_TYPES = {
+    "Precio_x0020_Gasoleo_x0020_A": ("diesel.kml", "Spain - Diesel", "yellow"),
+    "Precio_x0020_Gasoleo_x0020_Premium": ("diesel-premium.kml", "Spain - Diesel Premium", "yellow"),
+    "Precio_x0020_Biodiesel": ("biodiesel.kml", "Spain - Biodiesel", "yellow"),
+    "Precio_x0020_Bioetanol": ("e85.kml", "Spain - E85", "cyan"),
+    "Precio_x0020_Gasolina_x0020_98_x0020_E10": ("e10.kml", "Spain - SP98E10", "lime"),
+    "Precio_x0020_Gasolina_x0020_98_x0020_E5": ("sp98.kml", "Spain - SP98", "green"),
+    "Precio_x0020_Gasolina_x0020_95_x0020_E10": ("sp95e10.kml", "Spain - SP95E10", "green"),
+    "Precio_x0020_Gasolina_x0020_95_x0020_E5": ("sp95.kml", "Spain - SP95", "green"),
+    "Precio_x0020_Gasolina_x0020_95_x0020_E5_x0020_Premium": ("sp95-premium.kml", "Spain - SP95 Premium", "green"),
+    "Precio_x0020_Gases_x0020_licuados_x0020_del_x0020_petróleo": ("gplc.kml", "Spain - GPLc", "blue"),
+    "Precio_x0020_Gas_x0020_Natural_x0020_Licuado": ("lng.kml", "Spain - LNG", "blue"),
+    "Precio_x0020_Gas_x0020_Natural_x0020_Comprimido": ("cng.kml", "Spain - CNG", "blue"),
+    "Precio_x0020_Hidrogeno": ("h.kml", "Spain - Hydrogen", "blue"),
+}
 
 
 def create_writers(out_dir):
     os.makedirs(out_dir, exist_ok=True)
     return {
-        "Precio_x0020_Gasoleo_x0020_A": writer.KmlWriter(
-            os.path.join(out_dir, "diesel.kml"),
-            "Spain - Diesel",
-            "https://sedeaplicaciones.minetur.gob.es",
-            "yellow",
-        ),
-        "Precio_x0020_Gasoleo_x0020_Premium": writer.KmlWriter(
-            os.path.join(out_dir, "diesel-premium.kml"),
-            "Spain - Diesel Premium",
-            "https://sedeaplicaciones.minetur.gob.es",
-            "yellow",
-        ),
-        "Precio_x0020_Biodiesel": writer.KmlWriter(
-            os.path.join(out_dir, "biodiesel.kml"),
-            "Spain - Biodiesel",
-            "https://sedeaplicaciones.minetur.gob.es",
-            "yellow",
-        ),
-        "Precio_x0020_Bioetanol": writer.KmlWriter(
-            os.path.join(out_dir, "e85.kml"),
-            "Spain - E85",
-            "https://sedeaplicaciones.minetur.gob.es",
-            "cyan",
-        ),
-        "Precio_x0020_Gasolina_x0020_98_x0020_E10": writer.KmlWriter(
-            os.path.join(out_dir, "e10.kml"),
-            "Spain - SP98E10",
-            "https://sedeaplicaciones.minetur.gob.es",
-            "lime",
-        ),
-        "Precio_x0020_Gasolina_x0020_98_x0020_E5": writer.KmlWriter(
-            os.path.join(out_dir, "sp98.kml"),
-            "Spain - SP98",
-            "https://sedeaplicaciones.minetur.gob.es",
-            "green",
-        ),
-        "Precio_x0020_Gasolina_x0020_95_x0020_E10": writer.KmlWriter(
-            os.path.join(out_dir, "sp95e10.kml"),
-            "Spain - SP95E10",
-            "https://sedeaplicaciones.minetur.gob.es",
-            "green",
-        ),
-        "Precio_x0020_Gasolina_x0020_95_x0020_E5": writer.KmlWriter(
-            os.path.join(out_dir, "sp95.kml"),
-            "Spain - SP95",
-            "https://sedeaplicaciones.minetur.gob.es",
-            "green",
-        ),
-        "Precio_x0020_Gasolina_x0020_95_x0020_E5_x0020_Premium": writer.KmlWriter(
-            os.path.join(out_dir, "sp95-premium.kml"),
-            "Spain - SP95 Premium",
-            "https://sedeaplicaciones.minetur.gob.es",
-            "green",
-        ),
-        "Precio_x0020_Gases_x0020_licuados_x0020_del_x0020_petróleo": writer.KmlWriter(
-            os.path.join(out_dir, "gplc.kml"),
-            "Spain - GPLc",
-            "https://sedeaplicaciones.minetur.gob.es",
-            "blue",
-        ),
-        "Precio_x0020_Gas_x0020_Natural_x0020_Licuado": writer.KmlWriter(
-            os.path.join(out_dir, "lng.kml"),
-            "Spain - LNG",
-            "https://sedeaplicaciones.minetur.gob.es",
-            "blue",
-        ),
-        "Precio_x0020_Gas_x0020_Natural_x0020_Comprimido": writer.KmlWriter(
-            os.path.join(out_dir, "cng.kml"),
-            "Spain - CNG",
-            "https://sedeaplicaciones.minetur.gob.es",
-            "blue",
-        ),
-        "Precio_x0020_Hidrogeno": writer.KmlWriter(
-            os.path.join(out_dir, "h.kml"),
-            "Spain - Hydrogen",
-            "https://sedeaplicaciones.minetur.gob.es",
-            "blue",
-        ),
+        tag: writer.KmlWriter(os.path.join(out_dir, filename), title, SOURCE, color)
+        for tag, (filename, title, color) in GAS_TYPES.items()
     }
 
 
@@ -144,40 +85,9 @@ def parse_xml(xml_file, writers):
             continue
 
 
-def download(url, dest):
-    """
-    Download the URL to the dest file object, retrying on failures like the 503
-    the server often returns. The dest file is truncated before each attempt.
-    """
-    last_error = ""
-    for attempt in range(MAX_ATTEMPTS):
-        if attempt > 0:
-            time.sleep(2**attempt)
-        dest.seek(0)
-        dest.truncate()
-        try:
-            with requests.get(
-                url, headers={"Accept": "text/xml"}, stream=True, timeout=60
-            ) as req:
-                if req.status_code != 200:
-                    last_error = f"HTTP {req.status_code}"
-                    continue
-                for chunk in req.iter_content(chunk_size=64 * 1024):
-                    if chunk:
-                        dest.write(chunk)
-            dest.flush()
-            dest.seek(0)
-            return
-        except requests.RequestException as e:
-            last_error = str(e)
-    raise RuntimeError(
-        f"failed to download {url} after {MAX_ATTEMPTS} attempts: {last_error}"
-    )
-
-
 def get_province_ids():
     with tempfile.TemporaryFile() as tmp:
-        download(f"{BASE_URL}/Listados/Provincias/", tmp)
+        download(f"{BASE_URL}/Listados/Provincias/", tmp, headers=XML_HEADERS)
         return [
             element.text
             for _, element in ET.iterparse(tmp)
@@ -204,6 +114,7 @@ def main(file_in, out):
                     download(
                         f"{BASE_URL}/EstacionesTerrestres/FiltroProvincia/{province_id}",
                         tmp,
+                        headers=XML_HEADERS,
                     )
                     parse_xml(tmp, writers)
         except RuntimeError as e:

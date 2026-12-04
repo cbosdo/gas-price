@@ -16,46 +16,29 @@ import zipfile
 import writer
 
 
-def parse_xml(xml_file, out_dir):
+SOURCE = "https://www.prix-carburants.gouv.fr"
+
+# Gas name -> (file name, KML title, color)
+GAS_TYPES = {
+    "Gazole": ("diesel.kml", "France - Diesel", "yellow"),
+    "E85": ("e85.kml", "France - E85", "cyan"),
+    "E10": ("e10.kml", "France - E10", "lime"),
+    "SP98": ("sp98.kml", "France - SP98", "green"),
+    "SP95": ("sp95.kml", "France - SP95", "green"),
+    "GPLc": ("gplc.kml", "France - GPLc", "blue"),
+}
+
+
+def create_writers(out_dir):
     os.makedirs(out_dir, exist_ok=True)
-    writers = {
-        "Gazole": writer.KmlWriter(
-            os.path.join(out_dir, "diesel.kml"),
-            "France - Diesel",
-            "https://www.prix-carburants.gouv.fr",
-            "yellow"
-        ),
-        "E85": writer.KmlWriter(
-            os.path.join(out_dir, "e85.kml"),
-            "France - E85",
-            "https://www.prix-carburants.gouv.fr",
-            "cyan"
-        ),
-        "E10": writer.KmlWriter(
-            os.path.join(out_dir, "e10.kml"),
-            "France - E10",
-            "https://www.prix-carburants.gouv.fr",
-            "lime"
-        ),
-        "SP98": writer.KmlWriter(
-            os.path.join(out_dir, "sp98.kml"),
-            "France - SP98",
-            "https://www.prix-carburants.gouv.fr",
-            "green"
-        ),
-        "SP95": writer.KmlWriter(
-            os.path.join(out_dir, "sp95.kml"),
-            "France - SP95",
-            "https://www.prix-carburants.gouv.fr",
-            "green"
-        ),
-        "GPLc": writer.KmlWriter(
-            os.path.join(out_dir, "gplc.kml"),
-            "France - GPLc",
-            "https://www.prix-carburants.gouv.fr",
-            "blue"
-        ),
+    return {
+        name: writer.KmlWriter(os.path.join(out_dir, filename), title, SOURCE, color)
+        for name, (filename, title, color) in GAS_TYPES.items()
     }
+
+
+def parse_xml(xml_file, out_dir):
+    writers = create_writers(out_dir)
 
     # Loop over all stations
     for event, element in ET.iterparse(xml_file):
@@ -66,6 +49,7 @@ def parse_xml(xml_file, out_dir):
                 w = writers.get(name)
                 if w is None:
                     print(f"Unhandled gas type: {name}", file=sys.stderr)
+                    continue
 
                 lat = float(element.get("latitude", 0)) / 100000.0
                 lon = float(element.get("longitude", 0)) / 100000.0

@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Cédric Bosdonnat <cedric.bosdonnat@gmail.com>
+#
+# SPDX-License-Identifier: MIT
+
 set -euo pipefail
 
-COUNTRIES=("fr" "es")
+COUNTRIES=("fr" "es" "pt")
 ERROR_LOG="$(mktemp)"
 HAS_ERROR=0
 
