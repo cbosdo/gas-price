@@ -44,7 +44,8 @@ jobs:
 
   deploy:
     needs: run
-    if: ${{ !cancelled() && (needs.run.result == 'success' || needs.run.result == 'failure') }}
+    # Pull requests can't deploy: the github-pages environment rejects their refs
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && (needs.run.result == 'success' || needs.run.result == 'failure') }}
     runs-on: ubuntu-latest
     permissions:
       pages: write
