@@ -13,6 +13,8 @@ For Spain, the data are coming from the [Ministerio para la Transición Ecológi
 
 For Portugal, the data are coming from the [DGEG][4].
 
+For Italy, the data are coming from the [MIMIT][5].
+
 Scripts to execute are named after the country they are handling the data from.
 
  [0]: https://www.comaps.app
@@ -20,3 +22,4 @@ Scripts to execute are named after the country they are handling the data from.
  [2]: https://www.data.gouv.fr/fr/faq/
  [3]: https://geoportalgasolineras.es
  [4]: https://precoscombustiveis.dgeg.gov.pt
+ [5]: https://www.mimit.gov.it

@@ -5,7 +5,7 @@
 
 set -euo pipefail
 
-COUNTRIES=("fr" "es" "pt")
+COUNTRIES=("fr" "es" "pt" "it")
 ERROR_LOG="$(mktemp)"
 HAS_ERROR=0
 

@@ -7,6 +7,8 @@ Helpers to reliably get data from government servers that frequently answer
 with errors like 503.
 """
 
+import contextlib
+import tempfile
 import time
 
 import requests
@@ -65,3 +67,18 @@ def get_json(url, params=None):
     Get a JSON document. Only meant for reasonably small documents.
     """
     return fetch(url, lambda req: req.json(), params=params)
+
+
+@contextlib.contextmanager
+def open_or_download(path, url, headers=None, params=None):
+    """
+    Open the local binary file if a path is given, or download the URL to a
+    temporary file that is removed on exit.
+    """
+    if path is not None:
+        with open(path, "rb") as f:
+            yield f
+    else:
+        with tempfile.TemporaryFile() as tmp:
+            download(url, tmp, headers=headers, params=params)
+            yield tmp

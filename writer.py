@@ -77,3 +77,17 @@ class KmlWriter:
     </ExtendedData>
   </Placemark>
 """)
+
+
+def create_writers(out_dir, source, gas_types):
+    """
+    Create one KmlWriter per gas type in the out_dir directory.
+
+    gas_types maps a country specific key to a (file name, title, color) tuple.
+    The result maps the same keys to their writers.
+    """
+    os.makedirs(out_dir, exist_ok=True)
+    return {
+        key: KmlWriter(os.path.join(out_dir, filename), title, source, color)
+        for key, (filename, title, color) in gas_types.items()
+    }

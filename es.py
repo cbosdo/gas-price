@@ -4,7 +4,6 @@
 #
 # SPDX-License-Identifier: MIT
 
-import os.path
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
@@ -38,13 +37,6 @@ GAS_TYPES = {
     "Precio_x0020_Hidrogeno": ("h.kml", "Spain - Hydrogen", "blue"),
 }
 
-
-def create_writers(out_dir):
-    os.makedirs(out_dir, exist_ok=True)
-    return {
-        tag: writer.KmlWriter(os.path.join(out_dir, filename), title, SOURCE, color)
-        for tag, (filename, title, color) in GAS_TYPES.items()
-    }
 
 
 def parse_xml(xml_file, writers):
@@ -100,14 +92,14 @@ def get_province_ids():
 @click.option("-o", "out", help="Directory to write the KML files to", default=".")
 def main(file_in, out):
     if file_in is not None:
-        writers = create_writers(out)
+        writers = writer.create_writers(out, SOURCE, GAS_TYPES)
         with open(file_in, "rb") as xml_file:
             parse_xml(xml_file, writers)
     else:
         try:
             # The full list often fails with a 503: get the data province by province
             province_ids = get_province_ids()
-            writers = create_writers(out)
+            writers = writer.create_writers(out, SOURCE, GAS_TYPES)
             for province_id in province_ids:
                 # Only one province is on disk and parsed at a time
                 with tempfile.TemporaryFile() as tmp:

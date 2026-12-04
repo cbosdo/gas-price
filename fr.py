@@ -29,16 +29,9 @@ GAS_TYPES = {
 }
 
 
-def create_writers(out_dir):
-    os.makedirs(out_dir, exist_ok=True)
-    return {
-        name: writer.KmlWriter(os.path.join(out_dir, filename), title, SOURCE, color)
-        for name, (filename, title, color) in GAS_TYPES.items()
-    }
-
 
 def parse_xml(xml_file, out_dir):
-    writers = create_writers(out_dir)
+    writers = writer.create_writers(out_dir, SOURCE, GAS_TYPES)
 
     # Loop over all stations
     for event, element in ET.iterparse(xml_file):

@@ -4,7 +4,6 @@
 #
 # SPDX-License-Identifier: MIT
 
-import os.path
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
@@ -33,13 +32,6 @@ GAS_TYPES = {
     1142: ("lng.kml", "Portugal - LNG", "blue"),
 }
 
-
-def create_writers(out_dir):
-    os.makedirs(out_dir, exist_ok=True)
-    return {
-        gas_id: writer.KmlWriter(os.path.join(out_dir, filename), title, SOURCE, color)
-        for gas_id, (filename, title, color) in GAS_TYPES.items()
-    }
 
 
 def get_result(path, params=None):
@@ -126,7 +118,7 @@ def main(out):
     try:
         gas_ids = get_gas_ids_by_name()
         district_ids = get_district_ids()
-        writers = create_writers(out)
+        writers = writer.create_writers(out, SOURCE, GAS_TYPES)
         for district_id in district_ids:
             # Only the data of one district is in memory at a time
             write_district(get_district_rows(district_id), gas_ids, writers)
