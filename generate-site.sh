@@ -42,7 +42,11 @@ for code in "${COUNTRIES[@]}"; do
     for path in "$out_dir"/*; do
       [ -e "$path" ] || continue
       file="$(basename "$path")"
-      echo "* [$file]($code/$file)"
+      # grep -c prints 0 but exits with 1 when there is no match
+      count="$(grep -c "<Placemark>" "$path" || true)"
+      unit="bookmarks"
+      if [ "$count" -eq 1 ]; then unit="bookmark"; fi
+      echo "* [$file]($code/$file) ($count $unit)"
     done
     echo ""
   } >> out/README.md
