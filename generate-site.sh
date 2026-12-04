@@ -18,7 +18,7 @@ for code in "${COUNTRIES[@]}"; do
   mkdir -p "out/$code"
 done
 
-cp -r docs/* out/
+cp -r docs/README.md out/
 
 for code in "${COUNTRIES[@]}"; do
   script="$code.py"
@@ -37,8 +37,13 @@ for code in "${COUNTRIES[@]}"; do
   rm -f "$tmp_out"
 
   {
+    echo ""
     echo "## $code"
     echo ""
+    if [ -f "docs/$code.md" ]; then
+      cat "docs/$code.md"
+      echo ""
+    fi
     for path in "$out_dir"/*; do
       [ -e "$path" ] || continue
       file="$(basename "$path")"
