@@ -21,9 +21,26 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # Last successful extraction of each country: reused when a data source
+      # is unreachable. Cache entries are immutable, so each run saves a new
+      # one and the most recent is restored by prefix.
+      - name: Restore the previous extractions
+        uses: actions/cache/restore@v4
+        with:
+          path: cache
+          key: last-extraction-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: last-extraction-
+
       - name: Generate the files
         id: generate
         run: ./generate-site.sh
+
+      - name: Save the extractions
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@v4
+        with:
+          path: cache
+          key: last-extraction-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Build site with Jekyll
         if: ${{ !cancelled() }}
